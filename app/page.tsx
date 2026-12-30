@@ -4,6 +4,8 @@ import { FormEvent, useState } from "react";
 
 type Screen = "signup" | "otp" | "login" | "dashboard";
 type RideTab = "upcoming" | "accepted" | "completed" | "rejected";
+type PassengerTab = "upcoming" | "completed" | "cancelled";
+type PassengerBookingStatus = "pending" | "accepted";
 
 type RideRequest = {
   id: number;
@@ -60,6 +62,12 @@ export default function Home() {
   const [selectedRideId, setSelectedRideId] = useState<number | null>(null);
   const [rideRequests, setRideRequests] = useState(initialRequests);
   const [acceptedRequests, setAcceptedRequests] = useState<Record<number, RideRequest[]>>({});
+  const [passengerTab, setPassengerTab] = useState<PassengerTab>("upcoming");
+  const [passengerSearch, setPassengerSearch] = useState({ from: "", to: "" });
+  const [passengerBookings, setPassengerBookings] = useState<Record<number, PassengerBookingStatus>>({
+    1: "accepted",
+    2: "pending",
+  });
 
   function submitSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -160,6 +168,35 @@ export default function Home() {
       [rideId]: (current[rideId] ?? []).filter((request) => request.id !== requestId),
     }));
   }
+
+  function sendRideRequest(rideId: number) {
+    setPassengerBookings((current) => ({
+      ...current,
+      [rideId]: "pending",
+    }));
+  }
+
+  function confirmRideRequest(rideId: number) {
+    setPassengerBookings((current) => ({
+      ...current,
+      [rideId]: "accepted",
+    }));
+  }
+
+  const passengerRides = [...rides.upcoming, ...rides.completed, ...rides.rejected];
+  const filteredPassengerRides = passengerRides.filter((ride) => {
+    const fromMatches = passengerSearch.from
+      ? ride.from.toLowerCase().includes(passengerSearch.from.toLowerCase())
+      : true;
+    const toMatches = passengerSearch.to
+      ? ride.to.toLowerCase().includes(passengerSearch.to.toLowerCase())
+      : true;
+    return fromMatches && toMatches;
+  });
+
+  const passengerUpcomingRides = passengerRides.filter((ride) => passengerBookings[ride.id]);
+  const passengerCompletedRides = rides.completed;
+  const passengerCancelledRides = rides.rejected;
 
   if (screen === "signup" || screen === "otp" || screen === "login") {
     return (
@@ -404,85 +441,218 @@ export default function Home() {
         )}
         {dashboardMode !== "profile" && selectedRideId === null && (
           <>
-            <div className="dashboard-heading">
-              <div>
-                <p className="eyebrow">{dashboardMode === "passenger" ? "Passenger view" : "Rider view"}</p>
-                <h1>Ride dashboard</h1>
-                <p>{dashboardMode === "passenger" ? "Find and manage rides as a passenger." : "Manage upcoming, completed, and rejected rides."}</p>
-              </div>
-              <button className="primary add-button" type="button" onClick={() => setShowRideModal(true)}>
-                <span aria-hidden="true">＋</span> Add ride
-              </button>
-            </div>
+            {dashboardMode === "passenger" ? (
+              <>
+                <div className="dashboard-heading">
+                  <div>
+                    <p className="eyebrow">Passenger view</p>
+                    <h1>Find a ride</h1>
+                    <p>Search available rides and manage your booking requests.</p>
+                  </div>
+                </div>
 
-            <div className="tabs" role="tablist" aria-label="Ride status">
-              {(["upcoming", "accepted", "completed", "rejected"] as RideTab[]).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab}
-                  className={activeTab === tab ? "active" : ""}
-                  onClick={() => setActiveTab(tab)}
-                >
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                  <span>
-                    {tab === "accepted"
-                      ? rides.upcoming.filter((ride) => (acceptedRequests[ride.id] ?? []).length > 0).length
-                      : rides[tab].length}
-                  </span>
-                </button>
-              ))}
-            </div>
+                <form className="passenger-search" onSubmit={(event) => event.preventDefault()}>
+                  <label>
+                    From
+                    <input
+                      value={passengerSearch.from}
+                      onChange={(event) => setPassengerSearch((current) => ({ ...current, from: event.target.value }))}
+                      placeholder="Enter starting location"
+                    />
+                  </label>
+                  <label>
+                    To
+                    <input
+                      value={passengerSearch.to}
+                      onChange={(event) => setPassengerSearch((current) => ({ ...current, to: event.target.value }))}
+                      placeholder="Enter destination"
+                    />
+                  </label>
+                  <button className="primary" type="submit">Search rides</button>
+                </form>
 
-            <div className="ride-list" role="tabpanel">
-              {rides[activeTab].length === 0 ? (
-                <div className="empty-state">No rides in this category.</div>
-              ) : activeTab === "accepted" ? (
-                rides.upcoming
-                  .filter((ride) => (acceptedRequests[ride.id] ?? []).length > 0)
-                  .map((ride) => (
+                <section className="available-rides">
+                  <div className="section-heading">
+                    <div>
+                      <p className="eyebrow">All rides</p>
+                      <h2>Available rides</h2>
+                    </div>
+                    <span>{filteredPassengerRides.length} rides</span>
+                  </div>
+                  {filteredPassengerRides.length === 0 ? (
+                    <div className="empty-state">No rides match your search.</div>
+                  ) : (
+                    <div className="passenger-ride-grid">
+                      {filteredPassengerRides.map((ride) => {
+                        const bookingStatus = passengerBookings[ride.id];
+                        return (
+                          <article className="passenger-ride-card" key={ride.id}>
+                            <div className="passenger-route">
+                              <span>{ride.from}</span>
+                              <strong>→</strong>
+                              <span>{ride.to}</span>
+                            </div>
+                            <p>{ride.weekday} · {ride.startTime}</p>
+                            <div className="passenger-ride-details">
+                              <span>Seats: {ride.slots}</span>
+                              <strong>₹500</strong>
+                            </div>
+                            {bookingStatus === "accepted" ? (
+                              <button className="booking-status accepted" type="button" disabled>Accepted</button>
+                            ) : bookingStatus === "pending" ? (
+                              <div className="pending-actions">
+                                <button className="booking-status pending" type="button" disabled>Pending</button>
+                                <button className="confirm-demo" type="button" onClick={() => confirmRideRequest(ride.id)}>
+                                  Confirm request
+                                </button>
+                              </div>
+                            ) : (
+                              <button className="primary" type="button" onClick={() => sendRideRequest(ride.id)}>Send request</button>
+                            )}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                <div className="tabs passenger-tabs" role="tablist" aria-label="Passenger ride status">
+                  {(["upcoming", "completed", "cancelled"] as PassengerTab[]).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={passengerTab === tab}
+                      className={passengerTab === tab ? "active" : ""}
+                      onClick={() => setPassengerTab(tab)}
+                    >
+                      {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                      <span>
+                        {tab === "upcoming"
+                          ? passengerUpcomingRides.length
+                          : tab === "completed"
+                            ? passengerCompletedRides.length
+                            : passengerCancelledRides.length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="ride-list" role="tabpanel">
+                  {(passengerTab === "upcoming"
+                    ? passengerUpcomingRides
+                    : passengerTab === "completed"
+                      ? passengerCompletedRides
+                      : passengerCancelledRides
+                  ).map((ride) => (
                     <article className="ride-card" key={ride.id}>
-                      <div className="route-icon" aria-hidden="true">✓</div>
+                      <div className="route-icon" aria-hidden="true">↗</div>
                       <div className="ride-route">
                         <h2>{ride.from} <span>→</span> {ride.to}</h2>
                         <p>{ride.weekday} · {ride.startTime}</p>
-                        <p className="accepted-names">
-                          Accepted: {(acceptedRequests[ride.id] ?? []).map((request) => request.name).join(", ")}
-                        </p>
                       </div>
-                      <span className={(acceptedRequests[ride.id] ?? []).length >= ride.slots ? "ride-status full" : "ride-status upcoming"}>
-                        {(acceptedRequests[ride.id] ?? []).length >= ride.slots ? "Full" : "Accepted"}
-                      </span>
+                      <div className="ride-card-end">
+                        <strong>₹500</strong>
+                        {passengerTab === "upcoming" && (
+                          <span className={`ride-status ${passengerBookings[ride.id]}`}>
+                            {passengerBookings[ride.id] === "accepted" ? "Accepted" : "Pending"}
+                          </span>
+                        )}
+                        {passengerTab === "completed" && <span className="ride-status completed">Completed</span>}
+                        {passengerTab === "cancelled" && <span className="ride-status rejected">Cancelled</span>}
+                      </div>
                     </article>
-                  ))
-              ) : (
-                rides[activeTab].map((ride) => (
-                  <article
-                    className={`ride-card${activeTab === "upcoming" ? " clickable" : ""}`}
-                    key={ride.id}
-                    onClick={activeTab === "upcoming" ? () => setSelectedRideId(ride.id) : undefined}
-                  >
-                    <div className="route-icon" aria-hidden="true">↗</div>
-                    <div className="ride-route">
-                      <h2>{ride.from} <span>→</span> {ride.to}</h2>
-                      <p>{ride.weekday} · {ride.startTime}</p>
-                    </div>
-                    <div className="ride-card-end">
-                      {activeTab === "upcoming" && (
-                        <span className="request-count">{rideRequests[ride.id]?.length ?? 0} requests</span>
-                      )}
-                      {(acceptedRequests[ride.id]?.length ?? 0) >= ride.slots && (
-                        <span className="ride-status full">Full</span>
-                      )}
-                      {activeTab === "upcoming" && (acceptedRequests[ride.id]?.length ?? 0) < ride.slots && (
-                        <span className={`ride-status ${activeTab}`}>{activeTab}</span>
-                      )}
-                    </div>
-                  </article>
-                ))
-              )}
-            </div>
+                  ))}
+                  {((passengerTab === "upcoming" && passengerUpcomingRides.length === 0)
+                    || (passengerTab === "completed" && passengerCompletedRides.length === 0)
+                    || (passengerTab === "cancelled" && passengerCancelledRides.length === 0)) && (
+                    <div className="empty-state">No rides in this category.</div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="dashboard-heading">
+                  <div>
+                    <p className="eyebrow">Rider view</p>
+                    <h1>Ride dashboard</h1>
+                    <p>Manage upcoming, completed, and rejected rides.</p>
+                  </div>
+                  <button className="primary add-button" type="button" onClick={() => setShowRideModal(true)}>
+                    <span aria-hidden="true">＋</span> Add ride
+                  </button>
+                </div>
+
+                <div className="tabs" role="tablist" aria-label="Ride status">
+                  {(["upcoming", "accepted", "completed", "rejected"] as RideTab[]).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === tab}
+                      className={activeTab === tab ? "active" : ""}
+                      onClick={() => setActiveTab(tab)}
+                    >
+                      {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                      <span>
+                        {tab === "accepted"
+                          ? rides.upcoming.filter((ride) => (acceptedRequests[ride.id] ?? []).length > 0).length
+                          : rides[tab].length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="ride-list" role="tabpanel">
+                  {rides[activeTab].length === 0 ? (
+                    <div className="empty-state">No rides in this category.</div>
+                  ) : activeTab === "accepted" ? (
+                    rides.upcoming
+                      .filter((ride) => (acceptedRequests[ride.id] ?? []).length > 0)
+                      .map((ride) => (
+                        <article className="ride-card" key={ride.id}>
+                          <div className="route-icon" aria-hidden="true">✓</div>
+                          <div className="ride-route">
+                            <h2>{ride.from} <span>→</span> {ride.to}</h2>
+                            <p>{ride.weekday} · {ride.startTime}</p>
+                            <p className="accepted-names">
+                              Accepted: {(acceptedRequests[ride.id] ?? []).map((request) => request.name).join(", ")}
+                            </p>
+                          </div>
+                          <span className={(acceptedRequests[ride.id] ?? []).length >= ride.slots ? "ride-status full" : "ride-status upcoming"}>
+                            {(acceptedRequests[ride.id] ?? []).length >= ride.slots ? "Full" : "Accepted"}
+                          </span>
+                        </article>
+                      ))
+                  ) : (
+                    rides[activeTab].map((ride) => (
+                      <article
+                        className={`ride-card${activeTab === "upcoming" ? " clickable" : ""}`}
+                        key={ride.id}
+                        onClick={activeTab === "upcoming" ? () => setSelectedRideId(ride.id) : undefined}
+                      >
+                        <div className="route-icon" aria-hidden="true">↗</div>
+                        <div className="ride-route">
+                          <h2>{ride.from} <span>→</span> {ride.to}</h2>
+                          <p>{ride.weekday} · {ride.startTime}</p>
+                        </div>
+                        <div className="ride-card-end">
+                          {activeTab === "upcoming" && (
+                            <span className="request-count">{rideRequests[ride.id]?.length ?? 0} requests</span>
+                          )}
+                          {(acceptedRequests[ride.id]?.length ?? 0) >= ride.slots && (
+                            <span className="ride-status full">Full</span>
+                          )}
+                          {activeTab === "upcoming" && (acceptedRequests[ride.id]?.length ?? 0) < ride.slots && (
+                            <span className={`ride-status ${activeTab}`}>{activeTab}</span>
+                          )}
+                        </div>
+                      </article>
+                    ))
+                  )}
+                </div>
+              </>
+            )}
           </>
         )}
       </section>
