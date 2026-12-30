@@ -798,6 +798,74 @@ select:focus {
   min-width: 120px;
 }
 
+.weekday-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.weekday-fieldset legend {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.weekday-options {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.weekday-checkbox {
+  align-items: center;
+  cursor: pointer;
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  margin: 0;
+  text-align: center;
+}
+
+.weekday-checkbox input {
+  height: 18px;
+  min-height: 18px;
+  width: 18px;
+}
+
+.weekday-checkbox span {
+  font-size: 11px;
+}
+
+.selected-weekdays {
+  margin-top: 10px;
+}
+
+.ac-checkbox {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto auto;
+  justify-content: start;
+}
+
+.ac-checkbox label {
+  align-items: center;
+  display: flex;
+  gap: 7px;
+}
+
+.ac-checkbox input {
+  height: 18px;
+  min-height: 18px;
+  width: 18px;
+}
+
+.ac-default {
+  color: var(--muted);
+  font-size: 11px;
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 760px) {
   .auth-page {
     grid-template-columns: 1fr;
@@ -848,6 +916,10 @@ select:focus {
 
   .passenger-ride-grid {
     grid-template-columns: 1fr;
+  }
+
+  .weekday-options {
+    grid-template-columns: repeat(4, 1fr);
   }
 
   .request-heading {

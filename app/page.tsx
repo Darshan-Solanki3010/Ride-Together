@@ -20,19 +20,21 @@ type Ride = {
   startTime: string;
   weekday: string;
   slots: number;
+  price: number;
+  ac: boolean;
 };
 
 const initialRides: Record<RideTab, Ride[]> = {
   upcoming: [
-    { id: 1, from: "Ahmedabad", to: "Gandhinagar", startTime: "08:30", weekday: "Monday", slots: 3 },
-    { id: 2, from: "Gandhinagar", to: "Ahmedabad", startTime: "18:00", weekday: "Friday", slots: 4 },
+    { id: 1, from: "Ahmedabad", to: "Gandhinagar", startTime: "08:30", weekday: "Monday", slots: 3, price: 500, ac: false },
+    { id: 2, from: "Gandhinagar", to: "Ahmedabad", startTime: "18:00", weekday: "Friday", slots: 4, price: 500, ac: false },
   ],
   accepted: [],
   completed: [
-    { id: 3, from: "Ahmedabad", to: "Gandhinagar", startTime: "09:00", weekday: "Wednesday", slots: 2 },
+    { id: 3, from: "Ahmedabad", to: "Gandhinagar", startTime: "09:00", weekday: "Wednesday", slots: 2, price: 500, ac: false },
   ],
   rejected: [
-    { id: 4, from: "Gandhinagar", to: "Ahmedabad", startTime: "07:45", weekday: "Tuesday", slots: 1 },
+    { id: 4, from: "Gandhinagar", to: "Ahmedabad", startTime: "07:45", weekday: "Tuesday", slots: 1, price: 500, ac: false },
   ],
 };
 
@@ -68,6 +70,7 @@ export default function Home() {
     1: "accepted",
     2: "pending",
   });
+  const [selectedWeekdays, setSelectedWeekdays] = useState<string[]>([]);
 
   function submitSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -112,6 +115,7 @@ export default function Home() {
     const from = String(data.get("from"));
     const to = String(data.get("to"));
     const slots = Number(data.get("slots"));
+    const price = Number(data.get("price"));
 
     if (from === to) {
       setFormError("Starting point and destination must be different.");
@@ -120,6 +124,16 @@ export default function Home() {
 
     if (!Number.isInteger(slots) || slots < 1 || slots > 4) {
       setFormError("Slots must be a whole number from 1 to 4.");
+      return;
+    }
+
+    if (selectedWeekdays.length === 0) {
+      setFormError("Select at least one weekday.");
+      return;
+    }
+
+    if (!Number.isFinite(price) || price <= 0) {
+      setFormError("Price must be greater than zero.");
       return;
     }
 
@@ -132,14 +146,17 @@ export default function Home() {
           from,
           to,
           startTime: String(data.get("startTime")),
-          weekday: String(data.get("weekday")),
+          weekday: selectedWeekdays.join(", "),
           slots,
+          price,
+          ac: data.get("ac") === "on",
         },
       ],
     }));
     setActiveTab("upcoming");
     setFormError("");
     setShowRideModal(false);
+    setSelectedWeekdays([]);
   }
 
   function acceptRequest(rideId: number, request: RideRequest) {
@@ -495,7 +512,7 @@ export default function Home() {
                             <p>{ride.weekday} · {ride.startTime}</p>
                             <div className="passenger-ride-details">
                               <span>Seats: {ride.slots}</span>
-                              <strong>₹500</strong>
+                              <strong>₹{ride.price}</strong>
                             </div>
                             {bookingStatus === "accepted" ? (
                               <button className="booking-status accepted" type="button" disabled>Accepted</button>
@@ -552,7 +569,7 @@ export default function Home() {
                         <p>{ride.weekday} · {ride.startTime}</p>
                       </div>
                       <div className="ride-card-end">
-                        <strong>₹500</strong>
+                        <strong>₹{ride.price}</strong>
                         {passengerTab === "upcoming" && (
                           <span className={`ride-status ${passengerBookings[ride.id]}`}>
                             {passengerBookings[ride.id] === "accepted" ? "Accepted" : "Pending"}
@@ -695,17 +712,50 @@ export default function Home() {
                   <input name="startTime" type="time" required />
                 </label>
                 <label>
-                  Week day
-                  <select name="weekday" defaultValue="" required>
-                    <option value="" disabled>Select day</option>
-                    {weekdays.map((day) => <option key={day}>{day}</option>)}
-                  </select>
+                  Price
+                  <input name="price" type="number" min="1" step="1" defaultValue="500" required />
                 </label>
               </div>
-              <label>
-                Available slots
-                <input name="slots" type="number" min="1" max="4" step="1" defaultValue="1" required />
-              </label>
+              <fieldset className="weekday-fieldset">
+                <legend>Week days</legend>
+                <div className="weekday-options">
+                  {weekdays.map((day) => (
+                    <label key={day} className="weekday-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={selectedWeekdays.includes(day)}
+                        onChange={(event) => {
+                          setSelectedWeekdays((current) => event.target.checked
+                            ? [...current, day]
+                            : current.filter((selectedDay) => selectedDay !== day));
+                        }}
+                      />
+                      <span>{day.slice(0, 3)}</span>
+                    </label>
+                  ))}
+                </div>
+                <input
+                  className="selected-weekdays"
+                  aria-label="Selected week days"
+                  value={selectedWeekdays.join(", ")}
+                  placeholder="Selected days will appear here"
+                  readOnly
+                />
+              </fieldset>
+              <div className="field-row">
+                <label>
+                  Available slots
+                  <input name="slots" type="number" min="1" max="4" step="1" defaultValue="1" required />
+                </label>
+                <div className="ac-checkbox">
+                  <span>Air conditioning</span>
+                  <label>
+                    <input name="ac" type="checkbox" />
+                    <span>AC</span>
+                  </label>
+                  <span className="ac-default">Unchecked = Non-AC</span>
+                </div>
+              </div>
               {formError && <p className="error">{formError}</p>}
               <div className="modal-actions">
                 <button className="secondary" type="button" onClick={() => { setFormError(""); setShowRideModal(false); }}>Cancel</button>
