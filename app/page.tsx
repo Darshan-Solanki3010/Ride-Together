@@ -36,6 +36,8 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<RideTab>("upcoming");
   const [rides, setRides] = useState(initialRides);
   const [showRideModal, setShowRideModal] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dashboardMode, setDashboardMode] = useState<"rider" | "passenger" | "profile">("rider");
 
   function submitSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -206,57 +208,140 @@ export default function Home() {
   return (
     <main className="dashboard">
       <header className="dashboard-nav">
-        <div className="brand">
-          <span className="brand-mark">R</span>
-          Ride Together
+        <div className="dashboard-nav-start">
+          <button
+            className="hamburger"
+            type="button"
+            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+          <div className="brand">
+            <span className="brand-mark">R</span>
+            Ride Together
+          </div>
         </div>
-        <button className="logout" type="button" onClick={() => setScreen("login")}>Log out</button>
+
+        {menuOpen && (
+          <>
+            <button
+              className="menu-backdrop"
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={() => setMenuOpen(false)}
+            />
+            <nav className="hamburger-menu" aria-label="Dashboard navigation">
+              <p className="eyebrow">Navigation</p>
+              <button
+                type="button"
+                className={dashboardMode === "rider" ? "selected" : ""}
+                onClick={() => {
+                  setDashboardMode("rider");
+                  setMenuOpen(false);
+                }}
+              >
+                <span aria-hidden="true">🚗</span> Ride as Rider
+              </button>
+              <button
+                type="button"
+                className={dashboardMode === "passenger" ? "selected" : ""}
+                onClick={() => {
+                  setDashboardMode("passenger");
+                  setMenuOpen(false);
+                }}
+              >
+                <span aria-hidden="true">👤</span> Ride as Passenger
+              </button>
+              <button
+                type="button"
+                className={dashboardMode === "profile" ? "selected" : ""}
+                onClick={() => {
+                  setDashboardMode("profile");
+                  setMenuOpen(false);
+                }}
+              >
+                <span aria-hidden="true">⚙</span> Profile
+              </button>
+              <button
+                type="button"
+                className="menu-logout"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setScreen("login");
+                }}
+              >
+                <span aria-hidden="true">↪</span> Log out
+              </button>
+            </nav>
+          </>
+        )}
       </header>
 
       <section className="dashboard-content">
-        <div className="dashboard-heading">
-          <div>
-            <p className="eyebrow">Your rides</p>
-            <h1>Ride dashboard</h1>
-            <p>Manage upcoming, completed, and rejected rides.</p>
-          </div>
-          <button className="primary add-button" type="button" onClick={() => setShowRideModal(true)}>
-            <span aria-hidden="true">＋</span> Add ride
-          </button>
-        </div>
+        {dashboardMode === "profile" && (
+          <section className="profile-card">
+            <p className="eyebrow">Account</p>
+            <h2>Profile</h2>
+            <p>Manage your Ride Together account details.</p>
+            <div className="profile-details">
+              <span><strong>Name</strong> Ride Together User</span>
+              <span><strong>Email</strong> user@example.com</span>
+              <span><strong>Phone</strong> +91 00000 00000</span>
+            </div>
+            <button type="button" className="secondary" onClick={() => setDashboardMode("rider")}>Back to rides</button>
+          </section>
+        )}
+        {dashboardMode !== "profile" && (
+          <>
+            <div className="dashboard-heading">
+              <div>
+                <p className="eyebrow">{dashboardMode === "passenger" ? "Passenger view" : "Rider view"}</p>
+                <h1>Ride dashboard</h1>
+                <p>{dashboardMode === "passenger" ? "Find and manage rides as a passenger." : "Manage upcoming, completed, and rejected rides."}</p>
+              </div>
+              <button className="primary add-button" type="button" onClick={() => setShowRideModal(true)}>
+                <span aria-hidden="true">＋</span> Add ride
+              </button>
+            </div>
 
-        <div className="tabs" role="tablist" aria-label="Ride status">
-          {(["upcoming", "completed", "rejected"] as RideTab[]).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab}
-              className={activeTab === tab ? "active" : ""}
-              onClick={() => setActiveTab(tab)}
-            >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-              <span>{rides[tab].length}</span>
-            </button>
-          ))}
-        </div>
+            <div className="tabs" role="tablist" aria-label="Ride status">
+              {(["upcoming", "completed", "rejected"] as RideTab[]).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab}
+                  className={activeTab === tab ? "active" : ""}
+                  onClick={() => setActiveTab(tab)}
+                >
+                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                  <span>{rides[tab].length}</span>
+                </button>
+              ))}
+            </div>
 
-        <div className="ride-list" role="tabpanel">
-          {rides[activeTab].length === 0 ? (
-            <div className="empty-state">No rides in this category.</div>
-          ) : (
-            rides[activeTab].map((ride) => (
-              <article className="ride-card" key={ride.id}>
-                <div className="route-icon" aria-hidden="true">↗</div>
-                <div className="ride-route">
-                  <h2>{ride.from} <span>→</span> {ride.to}</h2>
-                  <p>{ride.weekday} · {ride.startTime}</p>
-                </div>
-                <span className={`ride-status ${activeTab}`}>{activeTab}</span>
-              </article>
-            ))
-          )}
-        </div>
+            <div className="ride-list" role="tabpanel">
+              {rides[activeTab].length === 0 ? (
+                <div className="empty-state">No rides in this category.</div>
+              ) : (
+                rides[activeTab].map((ride) => (
+                  <article className="ride-card" key={ride.id}>
+                    <div className="route-icon" aria-hidden="true">↗</div>
+                    <div className="ride-route">
+                      <h2>{ride.from} <span>→</span> {ride.to}</h2>
+                      <p>{ride.weekday} · {ride.startTime}</p>
+                    </div>
+                    <span className={`ride-status ${activeTab}`}>{activeTab}</span>
+                  </article>
+                ))
+              )}
+            </div>
+          </>
+        )}
       </section>
 
       {showRideModal && (
