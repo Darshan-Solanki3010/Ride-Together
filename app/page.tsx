@@ -39,6 +39,21 @@ export default function Home() {
 
   function submitSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const fields = ["firstName", "lastName", "phone", "email", "password"] as const;
+    const missingField = fields.find((field) => !String(data.get(field) ?? "").trim());
+
+    if (missingField) {
+      setFormError("Please complete every account field.");
+      return;
+    }
+
+    const password = String(data.get("password"));
+    if (password.length < 6) {
+      setFormError("Password must contain at least 6 characters.");
+      return;
+    }
+
     setFormError("");
     setScreen("otp");
   }
@@ -130,6 +145,7 @@ export default function Home() {
                   Password
                   <input name="password" type="password" minLength={6} autoComplete="new-password" required />
                 </label>
+                {formError && <p className="error">{formError}</p>}
                 <button className="primary" type="submit">Continue</button>
               </form>
               <p className="switch-auth">Already have an account? <button type="button" onClick={() => setScreen("login")}>Log in</button></p>
