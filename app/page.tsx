@@ -18,6 +18,7 @@ type CarDetails = {
   manufacturingYear: number;
   frontPhoto: string;
   backPhoto: string;
+  ac: boolean;
 };
 
 type RideRequest = {
@@ -37,19 +38,20 @@ type Ride = {
   slots: number;
   price: number;
   ac: boolean;
+  carId?: number;
 };
 
 const initialRides: Record<RideTab, Ride[]> = {
   upcoming: [
-    { id: 1, from: "Ahmedabad", to: "Gandhinagar", startTime: "08:30", startDate: "2026-01-05", weekday: "Monday", slots: 3, price: 500, ac: false },
-    { id: 2, from: "Gandhinagar", to: "Ahmedabad", startTime: "18:00", startDate: "2026-01-09", weekday: "Friday", slots: 4, price: 500, ac: false },
+    { id: 1, from: "Ahmedabad", to: "Gandhinagar", startTime: "08:30", startDate: "2026-01-05", weekday: "Monday", slots: 3, price: 500, ac: false, carId: 1 },
+    { id: 2, from: "Gandhinagar", to: "Ahmedabad", startTime: "18:00", startDate: "2026-01-09", weekday: "Friday", slots: 4, price: 500, ac: false, carId: 2 },
   ],
   accepted: [],
   completed: [
-    { id: 3, from: "Ahmedabad", to: "Gandhinagar", startTime: "09:00", startDate: "2025-12-31", weekday: "Wednesday", slots: 2, price: 500, ac: false },
+    { id: 3, from: "Ahmedabad", to: "Gandhinagar", startTime: "09:00", startDate: "2025-12-31", weekday: "Wednesday", slots: 2, price: 500, ac: false, carId: 1 },
   ],
   rejected: [
-    { id: 4, from: "Gandhinagar", to: "Ahmedabad", startTime: "07:45", startDate: "2025-12-30", weekday: "Tuesday", slots: 1, price: 500, ac: false },
+    { id: 4, from: "Gandhinagar", to: "Ahmedabad", startTime: "07:45", startDate: "2025-12-30", weekday: "Tuesday", slots: 1, price: 500, ac: false, carId: 2 },
   ],
 };
 
@@ -94,9 +96,11 @@ export default function Home() {
   const [showCarModal, setShowCarModal] = useState(false);
   const [cars, setCars] = useState<CarDetails[]>([]);
   const [editingCarId, setEditingCarId] = useState<number | null>(null);
+  const [carAc, setCarAc] = useState(false);
   const [carBrand, setCarBrand] = useState(carBrands[0]);
   const [frontPhoto, setFrontPhoto] = useState("");
   const [backPhoto, setBackPhoto] = useState("");
+  const [selectedRideCarId, setSelectedRideCarId] = useState<number | "">("");
   const [passengerTab, setPassengerTab] = useState<PassengerTab>("upcoming");
   const [passengerSearch, setPassengerSearch] = useState({ from: "", to: "" });
   const [passengerBookings, setPassengerBookings] = useState<Record<number, PassengerBookingStatus>>({
@@ -151,9 +155,15 @@ export default function Home() {
     const price = Number(data.get("price"));
     const startDate = String(data.get("startDate") ?? "");
     const endDate = String(data.get("endDate") ?? "");
+    const carId = Number(data.get("carId"));
 
     if (from === to) {
       setFormError("Starting point and destination must be different.");
+      return;
+    }
+
+    if (!cars.some((car) => car.id === carId)) {
+      setFormError("Select an added car.");
       return;
     }
 
@@ -197,6 +207,7 @@ export default function Home() {
           slots,
           price,
           ac: data.get("ac") === "on",
+          carId,
         },
       ],
     }));
@@ -285,6 +296,7 @@ export default function Home() {
       manufacturingYear,
       frontPhoto,
       backPhoto,
+      ac: carAc,
     };
 
     setCars((current) => editingCarId === null
@@ -302,7 +314,14 @@ export default function Home() {
     setCarBrand(car?.brand ?? carBrands[0]);
     setFrontPhoto(car?.frontPhoto ?? "");
     setBackPhoto(car?.backPhoto ?? "");
+    setCarAc(car?.ac ?? false);
     setShowCarModal(true);
+  }
+
+  function openRideModal() {
+    setFormError("");
+    setSelectedRideCarId("");
+    setShowRideModal(true);
   }
 
   const passengerRides = [...rides.upcoming, ...rides.completed, ...rides.rejected];
@@ -757,7 +776,10 @@ export default function Home() {
                     <p>Manage upcoming, completed, and rejected rides.</p>
                   </div>
                   <div className="dashboard-actions">
-                    <button className="primary add-button" type="button" onClick={() => setShowRideModal(true)}>
+                    <button className="secondary car-button" type="button" onClick={() => openCarModal()}>
+                      <span aria-hidden="true">🚗</span> Car
+                    </button>
+                    <button className="primary add-button" type="button" onClick={openRideModal}>
                       <span aria-hidden="true">＋</span> Add ride
                     </button>
                   </div>
@@ -855,6 +877,32 @@ export default function Home() {
             </div>
 
             <form onSubmit={addRide} className="ride-form">
+              <label>
+                Select car
+                <select
+                  name="carId"
+                  value={selectedRideCarId}
+                  onChange={(event) => setSelectedRideCarId(event.target.value === "" ? "" : Number(event.target.value))}
+                  required
+                >
+                  <option value="" disabled>Select an added car</option>
+                  {cars.map((car) => (
+                    <option key={car.id} value={car.id}>
+                      {car.brand} {car.model} · {car.registrationNumber}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {cars.length === 0 && (
+                <p className="empty-state compact-empty">
+                  Add a car before creating a ride.
+                  <button type="button" onClick={() => { setShowRideModal(false); openCarModal(); }}>Add car</button>
+                </p>
+              )}
+
+              {selectedRideCarId !== "" && (
+                <>
               <div className="field-row">
                 <label>
                   From
@@ -934,6 +982,8 @@ export default function Home() {
                 <button className="secondary" type="button" onClick={() => { setFormError(""); setShowRideModal(false); }}>Cancel</button>
                 <button className="primary" type="submit">Add ride</button>
               </div>
+                </>
+              )}
             </form>
           </section>
         </div>
@@ -1072,6 +1122,16 @@ export default function Home() {
                   defaultValue={cars.find((car) => car.id === editingCarId)?.manufacturingYear}
                   required
                 />
+              </label>
+
+              <label className="car-ac-checkbox">
+                <input
+                  type="checkbox"
+                  checked={carAc}
+                  onChange={(event) => setCarAc(event.target.checked)}
+                />
+                <span>AC car</span>
+                <small>Unchecked = Non-AC</small>
               </label>
 
               {formError && <p className="error">{formError}</p>}
