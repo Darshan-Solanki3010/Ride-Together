@@ -3,7 +3,13 @@
 import { FormEvent, useState } from "react";
 
 type Screen = "signup" | "otp" | "login" | "dashboard";
-type RideTab = "upcoming" | "completed" | "rejected";
+type RideTab = "upcoming" | "accepted" | "completed" | "rejected";
+
+type RideRequest = {
+  id: number;
+  name: string;
+  phone: string;
+};
 
 type Ride = {
   id: number;
@@ -11,18 +17,31 @@ type Ride = {
   to: string;
   startTime: string;
   weekday: string;
+  slots: number;
 };
 
 const initialRides: Record<RideTab, Ride[]> = {
   upcoming: [
-    { id: 1, from: "Ahmedabad", to: "Gandhinagar", startTime: "08:30", weekday: "Monday" },
-    { id: 2, from: "Gandhinagar", to: "Ahmedabad", startTime: "18:00", weekday: "Friday" },
+    { id: 1, from: "Ahmedabad", to: "Gandhinagar", startTime: "08:30", weekday: "Monday", slots: 3 },
+    { id: 2, from: "Gandhinagar", to: "Ahmedabad", startTime: "18:00", weekday: "Friday", slots: 4 },
   ],
+  accepted: [],
   completed: [
-    { id: 3, from: "Ahmedabad", to: "Gandhinagar", startTime: "09:00", weekday: "Wednesday" },
+    { id: 3, from: "Ahmedabad", to: "Gandhinagar", startTime: "09:00", weekday: "Wednesday", slots: 2 },
   ],
   rejected: [
-    { id: 4, from: "Gandhinagar", to: "Ahmedabad", startTime: "07:45", weekday: "Tuesday" },
+    { id: 4, from: "Gandhinagar", to: "Ahmedabad", startTime: "07:45", weekday: "Tuesday", slots: 1 },
+  ],
+};
+
+const initialRequests: Record<number, RideRequest[]> = {
+  1: [
+    { id: 101, name: "Neha Sharma", phone: "+91 98765 43210" },
+    { id: 102, name: "Rahul Mehta", phone: "+91 98765 43211" },
+    { id: 103, name: "Priya Patel", phone: "+91 98765 43212" },
+  ],
+  2: [
+    { id: 201, name: "Karan Singh", phone: "+91 98765 43213" },
   ],
 };
 
@@ -38,6 +57,9 @@ export default function Home() {
   const [showRideModal, setShowRideModal] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dashboardMode, setDashboardMode] = useState<"rider" | "passenger" | "profile">("rider");
+  const [selectedRideId, setSelectedRideId] = useState<number | null>(null);
+  const [rideRequests, setRideRequests] = useState(initialRequests);
+  const [acceptedRequests, setAcceptedRequests] = useState<Record<number, RideRequest[]>>({});
 
   function submitSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,9 +103,15 @@ export default function Home() {
     const data = new FormData(event.currentTarget);
     const from = String(data.get("from"));
     const to = String(data.get("to"));
+    const slots = Number(data.get("slots"));
 
     if (from === to) {
       setFormError("Starting point and destination must be different.");
+      return;
+    }
+
+    if (!Number.isInteger(slots) || slots < 1 || slots > 4) {
+      setFormError("Slots must be a whole number from 1 to 4.");
       return;
     }
 
@@ -97,12 +125,40 @@ export default function Home() {
           to,
           startTime: String(data.get("startTime")),
           weekday: String(data.get("weekday")),
+          slots,
         },
       ],
     }));
     setActiveTab("upcoming");
     setFormError("");
     setShowRideModal(false);
+  }
+
+  function acceptRequest(rideId: number, request: RideRequest) {
+    const ride = rides.upcoming.find((item) => item.id === rideId);
+    if (!ride) return;
+
+    const acceptedCount = (acceptedRequests[rideId] ?? []).length;
+    if (acceptedCount >= ride.slots) {
+      setFormError("This ride is full.");
+      return;
+    }
+
+    setRideRequests((current) => ({
+      ...current,
+      [rideId]: (current[rideId] ?? []).filter((item) => item.id !== request.id),
+    }));
+    setAcceptedRequests((current) => ({
+      ...current,
+      [rideId]: [...(current[rideId] ?? []), request],
+    }));
+  }
+
+  function rejectRequest(rideId: number, requestId: number) {
+    setRideRequests((current) => ({
+      ...current,
+      [rideId]: (current[rideId] ?? []).filter((request) => request.id !== requestId),
+    }));
   }
 
   if (screen === "signup" || screen === "otp" || screen === "login") {
@@ -295,7 +351,58 @@ export default function Home() {
             <button type="button" className="secondary" onClick={() => setDashboardMode("rider")}>Back to rides</button>
           </section>
         )}
-        {dashboardMode !== "profile" && (
+        {dashboardMode !== "profile" && selectedRideId !== null && (
+          <section className="request-page">
+            <button className="back-button" type="button" onClick={() => setSelectedRideId(null)}>← Back to upcoming rides</button>
+            {(() => {
+              const ride = rides.upcoming.find((item) => item.id === selectedRideId);
+              if (!ride) return null;
+              const acceptedCount = (acceptedRequests[ride.id] ?? []).length;
+              const requests = rideRequests[ride.id] ?? [];
+              return (
+                <>
+                  <div className="request-heading">
+                    <div>
+                      <p className="eyebrow">Ride requests</p>
+                      <h1>{ride.from} → {ride.to}</h1>
+                      <p>{ride.weekday} · {ride.startTime}</p>
+                    </div>
+                    <span className={acceptedCount >= ride.slots ? "capacity-tag full" : "capacity-tag"}>
+                      {acceptedCount >= ride.slots ? "Full" : `${acceptedCount}/${ride.slots} slots filled`}
+                    </span>
+                  </div>
+                  {requests.length === 0 ? (
+                    <div className="empty-state">No pending requests for this ride.</div>
+                  ) : (
+                    <div className="request-list">
+                      {requests.map((request) => (
+                        <article className="request-card" key={request.id}>
+                          <div className="request-avatar">{request.name[0]}</div>
+                          <div>
+                            <h2>{request.name}</h2>
+                            <p>{request.phone}</p>
+                          </div>
+                          <div className="request-actions">
+                            <button
+                              type="button"
+                              className="accept-button"
+                              disabled={acceptedCount >= ride.slots}
+                              onClick={() => acceptRequest(ride.id, request)}
+                            >
+                              Accept
+                            </button>
+                            <button type="button" className="reject-button" onClick={() => rejectRequest(ride.id, request.id)}>Reject</button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </section>
+        )}
+        {dashboardMode !== "profile" && selectedRideId === null && (
           <>
             <div className="dashboard-heading">
               <div>
@@ -309,7 +416,7 @@ export default function Home() {
             </div>
 
             <div className="tabs" role="tablist" aria-label="Ride status">
-              {(["upcoming", "completed", "rejected"] as RideTab[]).map((tab) => (
+              {(["upcoming", "accepted", "completed", "rejected"] as RideTab[]).map((tab) => (
                 <button
                   key={tab}
                   type="button"
@@ -319,7 +426,11 @@ export default function Home() {
                   onClick={() => setActiveTab(tab)}
                 >
                   {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                  <span>{rides[tab].length}</span>
+                  <span>
+                    {tab === "accepted"
+                      ? rides.upcoming.filter((ride) => (acceptedRequests[ride.id] ?? []).length > 0).length
+                      : rides[tab].length}
+                  </span>
                 </button>
               ))}
             </div>
@@ -327,15 +438,47 @@ export default function Home() {
             <div className="ride-list" role="tabpanel">
               {rides[activeTab].length === 0 ? (
                 <div className="empty-state">No rides in this category.</div>
+              ) : activeTab === "accepted" ? (
+                rides.upcoming
+                  .filter((ride) => (acceptedRequests[ride.id] ?? []).length > 0)
+                  .map((ride) => (
+                    <article className="ride-card" key={ride.id}>
+                      <div className="route-icon" aria-hidden="true">✓</div>
+                      <div className="ride-route">
+                        <h2>{ride.from} <span>→</span> {ride.to}</h2>
+                        <p>{ride.weekday} · {ride.startTime}</p>
+                        <p className="accepted-names">
+                          Accepted: {(acceptedRequests[ride.id] ?? []).map((request) => request.name).join(", ")}
+                        </p>
+                      </div>
+                      <span className={(acceptedRequests[ride.id] ?? []).length >= ride.slots ? "ride-status full" : "ride-status upcoming"}>
+                        {(acceptedRequests[ride.id] ?? []).length >= ride.slots ? "Full" : "Accepted"}
+                      </span>
+                    </article>
+                  ))
               ) : (
                 rides[activeTab].map((ride) => (
-                  <article className="ride-card" key={ride.id}>
+                  <article
+                    className={`ride-card${activeTab === "upcoming" ? " clickable" : ""}`}
+                    key={ride.id}
+                    onClick={activeTab === "upcoming" ? () => setSelectedRideId(ride.id) : undefined}
+                  >
                     <div className="route-icon" aria-hidden="true">↗</div>
                     <div className="ride-route">
                       <h2>{ride.from} <span>→</span> {ride.to}</h2>
                       <p>{ride.weekday} · {ride.startTime}</p>
                     </div>
-                    <span className={`ride-status ${activeTab}`}>{activeTab}</span>
+                    <div className="ride-card-end">
+                      {activeTab === "upcoming" && (
+                        <span className="request-count">{rideRequests[ride.id]?.length ?? 0} requests</span>
+                      )}
+                      {(acceptedRequests[ride.id]?.length ?? 0) >= ride.slots && (
+                        <span className="ride-status full">Full</span>
+                      )}
+                      {activeTab === "upcoming" && (acceptedRequests[ride.id]?.length ?? 0) < ride.slots && (
+                        <span className={`ride-status ${activeTab}`}>{activeTab}</span>
+                      )}
+                    </div>
                   </article>
                 ))
               )}
@@ -389,6 +532,10 @@ export default function Home() {
                   </select>
                 </label>
               </div>
+              <label>
+                Available slots
+                <input name="slots" type="number" min="1" max="4" step="1" defaultValue="1" required />
+              </label>
               {formError && <p className="error">{formError}</p>}
               <div className="modal-actions">
                 <button className="secondary" type="button" onClick={() => { setFormError(""); setShowRideModal(false); }}>Cancel</button>
