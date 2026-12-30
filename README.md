@@ -1,7 +1,8 @@
 # Ride Together
 
-A responsive full-stack AI ride-matching demo built with Next.js, React,
-TypeScript, and a server-side API route.
+A responsive full-stack ride demo built with Next.js, React, and TypeScript.
+The front-end includes account creation, static OTP verification, login, a
+three-tab ride dashboard, and an Add Ride modal.
 
 ## Run locally
 
@@ -11,6 +12,8 @@ npm run dev
 ```
 
 Open `http://localhost:3000`.
+
+Use demo OTP `1111` to complete account verification.
 
 ## Enable live AI matching
 
