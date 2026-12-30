@@ -18,6 +18,8 @@ type Ride = {
   from: string;
   to: string;
   startTime: string;
+  startDate: string;
+  endDate?: string;
   weekday: string;
   slots: number;
   price: number;
@@ -26,15 +28,15 @@ type Ride = {
 
 const initialRides: Record<RideTab, Ride[]> = {
   upcoming: [
-    { id: 1, from: "Ahmedabad", to: "Gandhinagar", startTime: "08:30", weekday: "Monday", slots: 3, price: 500, ac: false },
-    { id: 2, from: "Gandhinagar", to: "Ahmedabad", startTime: "18:00", weekday: "Friday", slots: 4, price: 500, ac: false },
+    { id: 1, from: "Ahmedabad", to: "Gandhinagar", startTime: "08:30", startDate: "2026-01-05", weekday: "Monday", slots: 3, price: 500, ac: false },
+    { id: 2, from: "Gandhinagar", to: "Ahmedabad", startTime: "18:00", startDate: "2026-01-09", weekday: "Friday", slots: 4, price: 500, ac: false },
   ],
   accepted: [],
   completed: [
-    { id: 3, from: "Ahmedabad", to: "Gandhinagar", startTime: "09:00", weekday: "Wednesday", slots: 2, price: 500, ac: false },
+    { id: 3, from: "Ahmedabad", to: "Gandhinagar", startTime: "09:00", startDate: "2025-12-31", weekday: "Wednesday", slots: 2, price: 500, ac: false },
   ],
   rejected: [
-    { id: 4, from: "Gandhinagar", to: "Ahmedabad", startTime: "07:45", weekday: "Tuesday", slots: 1, price: 500, ac: false },
+    { id: 4, from: "Gandhinagar", to: "Ahmedabad", startTime: "07:45", startDate: "2025-12-30", weekday: "Tuesday", slots: 1, price: 500, ac: false },
   ],
 };
 
@@ -116,6 +118,8 @@ export default function Home() {
     const to = String(data.get("to"));
     const slots = Number(data.get("slots"));
     const price = Number(data.get("price"));
+    const startDate = String(data.get("startDate") ?? "");
+    const endDate = String(data.get("endDate") ?? "");
 
     if (from === to) {
       setFormError("Starting point and destination must be different.");
@@ -137,6 +141,16 @@ export default function Home() {
       return;
     }
 
+    if (!startDate) {
+      setFormError("Start date is required.");
+      return;
+    }
+
+    if (endDate && endDate < startDate) {
+      setFormError("End date cannot be before start date.");
+      return;
+    }
+
     setRides((current) => ({
       ...current,
       upcoming: [
@@ -146,6 +160,8 @@ export default function Home() {
           from,
           to,
           startTime: String(data.get("startTime")),
+          startDate,
+          endDate: endDate || undefined,
           weekday: selectedWeekdays.join(", "),
           slots,
           price,
@@ -419,7 +435,7 @@ export default function Home() {
                     <div>
                       <p className="eyebrow">Ride requests</p>
                       <h1>{ride.from} → {ride.to}</h1>
-                      <p>{ride.weekday} · {ride.startTime}</p>
+                      <p>{ride.weekday} · {ride.startTime} · {ride.startDate}{ride.endDate ? ` to ${ride.endDate}` : ""}</p>
                     </div>
                     <span className={acceptedCount >= ride.slots ? "capacity-tag full" : "capacity-tag"}>
                       {acceptedCount >= ride.slots ? "Full" : `${acceptedCount}/${ride.slots} slots filled`}
@@ -509,7 +525,7 @@ export default function Home() {
                               <strong>→</strong>
                               <span>{ride.to}</span>
                             </div>
-                            <p>{ride.weekday} · {ride.startTime}</p>
+                            <p>{ride.weekday} · {ride.startTime} · {ride.startDate}{ride.endDate ? ` to ${ride.endDate}` : ""}</p>
                             <div className="passenger-ride-details">
                               <span>Seats: {ride.slots}</span>
                               <strong>₹{ride.price}</strong>
@@ -566,7 +582,7 @@ export default function Home() {
                       <div className="route-icon" aria-hidden="true">↗</div>
                       <div className="ride-route">
                         <h2>{ride.from} <span>→</span> {ride.to}</h2>
-                        <p>{ride.weekday} · {ride.startTime}</p>
+                        <p>{ride.weekday} · {ride.startTime} · {ride.startDate}{ride.endDate ? ` to ${ride.endDate}` : ""}</p>
                       </div>
                       <div className="ride-card-end">
                         <strong>₹{ride.price}</strong>
@@ -631,7 +647,7 @@ export default function Home() {
                           <div className="route-icon" aria-hidden="true">✓</div>
                           <div className="ride-route">
                             <h2>{ride.from} <span>→</span> {ride.to}</h2>
-                            <p>{ride.weekday} · {ride.startTime}</p>
+                            <p>{ride.weekday} · {ride.startTime} · {ride.startDate}{ride.endDate ? ` to ${ride.endDate}` : ""}</p>
                             <p className="accepted-names">
                               Accepted: {(acceptedRequests[ride.id] ?? []).map((request) => request.name).join(", ")}
                             </p>
@@ -651,7 +667,7 @@ export default function Home() {
                         <div className="route-icon" aria-hidden="true">↗</div>
                         <div className="ride-route">
                           <h2>{ride.from} <span>→</span> {ride.to}</h2>
-                          <p>{ride.weekday} · {ride.startTime}</p>
+                          <p>{ride.weekday} · {ride.startTime} · {ride.startDate}{ride.endDate ? ` to ${ride.endDate}` : ""}</p>
                         </div>
                         <div className="ride-card-end">
                           {activeTab === "upcoming" && (
@@ -714,6 +730,16 @@ export default function Home() {
                 <label>
                   Price
                   <input name="price" type="number" min="1" step="1" defaultValue="500" required />
+                </label>
+              </div>
+              <div className="field-row">
+                <label>
+                  Start date
+                  <input name="startDate" type="date" required />
+                </label>
+                <label>
+                  End date <span className="optional-label">(optional)</span>
+                  <input name="endDate" type="date" />
                 </label>
               </div>
               <fieldset className="weekday-fieldset">
