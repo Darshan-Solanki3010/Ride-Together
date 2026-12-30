@@ -7,6 +7,16 @@ type RideTab = "upcoming" | "accepted" | "completed" | "rejected";
 type PassengerTab = "upcoming" | "completed" | "cancelled";
 type PassengerBookingStatus = "pending" | "accepted";
 
+type CarDetails = {
+  brand: string;
+  model: string;
+  registrationNumber: string;
+  seatingCapacity: number;
+  carType: string;
+  fuelType: string;
+  manufacturingYear: number;
+};
+
 type RideRequest = {
   id: number;
   name: string;
@@ -53,6 +63,18 @@ const initialRequests: Record<number, RideRequest[]> = {
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const locations = ["Ahmedabad", "Gandhinagar"];
+const carBrands = ["Maruti Suzuki", "Hyundai", "Tata", "Honda", "Toyota", "Kia", "Mahindra"];
+const carModels: Record<string, string[]> = {
+  "Maruti Suzuki": ["Swift", "Baleno", "Dzire", "Ertiga", "Wagon R"],
+  Hyundai: ["i20", "Creta", "Venue", "Verna"],
+  Tata: ["Nexon", "Punch", "Altroz", "Harrier"],
+  Honda: ["City", "Amaze", "Elevate"],
+  Toyota: ["Innova", "Fortuner", "Glanza"],
+  Kia: ["Seltos", "Sonet", "Carens"],
+  Mahindra: ["XUV700", "Scorpio", "Thar"],
+};
+const carTypes = ["Hatchback", "Sedan", "SUV"];
+const fuelTypes = ["Petrol", "Diesel", "CNG", "Electric"];
 
 export default function Home() {
   const [screen, setScreen] = useState<Screen>("signup");
@@ -66,6 +88,11 @@ export default function Home() {
   const [selectedRideId, setSelectedRideId] = useState<number | null>(null);
   const [rideRequests, setRideRequests] = useState(initialRequests);
   const [acceptedRequests, setAcceptedRequests] = useState<Record<number, RideRequest[]>>({});
+  const [showCarModal, setShowCarModal] = useState(false);
+  const [carDetails, setCarDetails] = useState<CarDetails | null>(null);
+  const [carBrand, setCarBrand] = useState(carBrands[0]);
+  const [frontPhoto, setFrontPhoto] = useState("");
+  const [backPhoto, setBackPhoto] = useState("");
   const [passengerTab, setPassengerTab] = useState<PassengerTab>("upcoming");
   const [passengerSearch, setPassengerSearch] = useState({ from: "", to: "" });
   const [passengerBookings, setPassengerBookings] = useState<Record<number, PassengerBookingStatus>>({
@@ -214,6 +241,41 @@ export default function Home() {
       ...current,
       [rideId]: "accepted",
     }));
+  }
+
+  function saveCarDetails(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const registrationNumber = String(data.get("registrationNumber") ?? "").trim();
+    const manufacturingYear = Number(data.get("manufacturingYear"));
+    const currentYear = new Date().getFullYear();
+
+    if (!frontPhoto || !backPhoto) {
+      setFormError("Please upload both front and back car photos.");
+      return;
+    }
+
+    if (!registrationNumber) {
+      setFormError("Car registration number is required.");
+      return;
+    }
+
+    if (manufacturingYear < 1900 || manufacturingYear > currentYear) {
+      setFormError(`Manufacturing year must be between 1900 and ${currentYear}.`);
+      return;
+    }
+
+    setCarDetails({
+      brand: String(data.get("brand")),
+      model: String(data.get("model")),
+      registrationNumber,
+      seatingCapacity: Number(data.get("seatingCapacity")),
+      carType: String(data.get("carType")),
+      fuelType: String(data.get("fuelType")),
+      manufacturingYear,
+    });
+    setFormError("");
+    setShowCarModal(false);
   }
 
   const passengerRides = [...rides.upcoming, ...rides.completed, ...rides.rejected];
@@ -611,10 +673,26 @@ export default function Home() {
                     <h1>Ride dashboard</h1>
                     <p>Manage upcoming, completed, and rejected rides.</p>
                   </div>
-                  <button className="primary add-button" type="button" onClick={() => setShowRideModal(true)}>
-                    <span aria-hidden="true">＋</span> Add ride
-                  </button>
+                  <div className="dashboard-actions">
+                    <button className="secondary car-button" type="button" onClick={() => setShowCarModal(true)}>
+                      <span aria-hidden="true">🚗</span> Car
+                    </button>
+                    <button className="primary add-button" type="button" onClick={() => setShowRideModal(true)}>
+                      <span aria-hidden="true">＋</span> Add ride
+                    </button>
+                  </div>
                 </div>
+
+                {carDetails && (
+                  <section className="saved-car">
+                    <div>
+                      <p className="eyebrow">Your car</p>
+                      <h2>{carDetails.brand} {carDetails.model}</h2>
+                      <p>{carDetails.carType} · {carDetails.fuelType} · {carDetails.seatingCapacity} seats</p>
+                    </div>
+                    <button type="button" className="secondary" onClick={() => setShowCarModal(true)}>Edit car</button>
+                  </section>
+                )}
 
                 <div className="tabs" role="tablist" aria-label="Ride status">
                   {(["upcoming", "accepted", "completed", "rejected"] as RideTab[]).map((tab) => (
@@ -786,6 +864,129 @@ export default function Home() {
               <div className="modal-actions">
                 <button className="secondary" type="button" onClick={() => { setFormError(""); setShowRideModal(false); }}>Cancel</button>
                 <button className="primary" type="submit">Add ride</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {showCarModal && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setShowCarModal(false)}>
+          <section
+            className="modal car-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="car-modal-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="modal-heading">
+              <div>
+                <p className="eyebrow">Vehicle details</p>
+                <h2 id="car-modal-title">Add car</h2>
+              </div>
+              <button className="close-button" type="button" aria-label="Close" onClick={() => setShowCarModal(false)}>×</button>
+            </div>
+
+            <form onSubmit={saveCarDetails} className="ride-form">
+              <div className="field-row">
+                <label>
+                  Car photo - Front
+                  <input
+                    type="file"
+                    accept="image/*"
+                    required
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      setFrontPhoto(file ? URL.createObjectURL(file) : "");
+                    }}
+                  />
+                </label>
+                <label>
+                  Car photo - Back
+                  <input
+                    type="file"
+                    accept="image/*"
+                    required
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      setBackPhoto(file ? URL.createObjectURL(file) : "");
+                    }}
+                  />
+                </label>
+              </div>
+
+              {frontPhoto && backPhoto && (
+                <div className="car-photo-preview">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={frontPhoto} alt="Front of car" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={backPhoto} alt="Back of car" />
+                </div>
+              )}
+
+              <div className="field-row">
+                <label>
+                  Car brand
+                  <select
+                    name="brand"
+                    value={carBrand}
+                    onChange={(event) => setCarBrand(event.target.value)}
+                    required
+                  >
+                    {carBrands.map((brand) => <option key={brand}>{brand}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Car model
+                  <select name="model" required>
+                    {(carModels[carBrand] ?? []).map((model) => <option key={model}>{model}</option>)}
+                  </select>
+                </label>
+              </div>
+
+              <div className="field-row">
+                <label>
+                  Registration number
+                  <input name="registrationNumber" placeholder="e.g. GJ01AB1234" required />
+                </label>
+                <label>
+                  Seating capacity
+                  <select name="seatingCapacity" required>
+                    {[1, 2, 3, 4, 5, 6].map((capacity) => <option key={capacity}>{capacity}</option>)}
+                  </select>
+                </label>
+              </div>
+
+              <div className="field-row">
+                <label>
+                  Car type
+                  <select name="carType" required>
+                    {carTypes.map((type) => <option key={type}>{type}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Fuel type
+                  <select name="fuelType" required>
+                    {fuelTypes.map((type) => <option key={type}>{type}</option>)}
+                  </select>
+                </label>
+              </div>
+
+              <label>
+                Manufacturing year
+                <input
+                  name="manufacturingYear"
+                  type="number"
+                  min="1900"
+                  max={new Date().getFullYear()}
+                  required
+                />
+              </label>
+
+              {formError && <p className="error">{formError}</p>}
+              <div className="modal-actions">
+                <button className="secondary" type="button" onClick={() => { setFormError(""); setShowCarModal(false); }}>Cancel</button>
+                <button className="primary" type="submit">Save car</button>
               </div>
             </form>
           </section>
