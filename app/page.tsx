@@ -8,6 +8,7 @@ type PassengerTab = "upcoming" | "completed" | "cancelled";
 type PassengerBookingStatus = "pending" | "accepted";
 
 type CarDetails = {
+  id: number;
   brand: string;
   model: string;
   registrationNumber: string;
@@ -15,6 +16,8 @@ type CarDetails = {
   carType: string;
   fuelType: string;
   manufacturingYear: number;
+  frontPhoto: string;
+  backPhoto: string;
 };
 
 type RideRequest = {
@@ -84,12 +87,13 @@ export default function Home() {
   const [rides, setRides] = useState(initialRides);
   const [showRideModal, setShowRideModal] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dashboardMode, setDashboardMode] = useState<"rider" | "passenger" | "profile">("rider");
+  const [dashboardMode, setDashboardMode] = useState<"rider" | "passenger" | "profile" | "cars">("rider");
   const [selectedRideId, setSelectedRideId] = useState<number | null>(null);
   const [rideRequests, setRideRequests] = useState(initialRequests);
   const [acceptedRequests, setAcceptedRequests] = useState<Record<number, RideRequest[]>>({});
   const [showCarModal, setShowCarModal] = useState(false);
-  const [carDetails, setCarDetails] = useState<CarDetails | null>(null);
+  const [cars, setCars] = useState<CarDetails[]>([]);
+  const [editingCarId, setEditingCarId] = useState<number | null>(null);
   const [carBrand, setCarBrand] = useState(carBrands[0]);
   const [frontPhoto, setFrontPhoto] = useState("");
   const [backPhoto, setBackPhoto] = useState("");
@@ -265,7 +269,13 @@ export default function Home() {
       return;
     }
 
-    setCarDetails({
+    if (editingCarId === null && cars.length >= 2) {
+      setFormError("You can add a maximum of 2 cars.");
+      return;
+    }
+
+    const updatedCar: CarDetails = {
+      id: editingCarId ?? Date.now(),
       brand: String(data.get("brand")),
       model: String(data.get("model")),
       registrationNumber,
@@ -273,9 +283,26 @@ export default function Home() {
       carType: String(data.get("carType")),
       fuelType: String(data.get("fuelType")),
       manufacturingYear,
-    });
+      frontPhoto,
+      backPhoto,
+    };
+
+    setCars((current) => editingCarId === null
+      ? [...current, updatedCar]
+      : current.map((car) => car.id === editingCarId ? updatedCar : car));
     setFormError("");
     setShowCarModal(false);
+    setEditingCarId(null);
+  }
+
+  function openCarModal(carId?: number) {
+    setFormError("");
+    setEditingCarId(carId ?? null);
+    const car = cars.find((item) => item.id === carId);
+    setCarBrand(car?.brand ?? carBrands[0]);
+    setFrontPhoto(car?.frontPhoto ?? "");
+    setBackPhoto(car?.backPhoto ?? "");
+    setShowCarModal(true);
   }
 
   const passengerRides = [...rides.upcoming, ...rides.completed, ...rides.rejected];
@@ -456,6 +483,16 @@ export default function Home() {
               </button>
               <button
                 type="button"
+                className={dashboardMode === "cars" ? "selected" : ""}
+                onClick={() => {
+                  setDashboardMode("cars");
+                  setMenuOpen(false);
+                }}
+              >
+                <span aria-hidden="true">🚘</span> My Cars
+              </button>
+              <button
+                type="button"
                 className="menu-logout"
                 onClick={() => {
                   setMenuOpen(false);
@@ -470,6 +507,52 @@ export default function Home() {
       </header>
 
       <section className="dashboard-content">
+        {dashboardMode === "cars" && (
+          <section className="cars-page">
+            <div className="cars-heading">
+              <div>
+                <p className="eyebrow">Garage</p>
+                <h1>My Cars</h1>
+                <p>Manage up to 2 cars for your rides.</p>
+              </div>
+              <button
+                type="button"
+                className="primary"
+                disabled={cars.length >= 2}
+                onClick={() => openCarModal()}
+              >
+                {cars.length >= 2 ? "Maximum 2 cars" : "+ Add more car"}
+              </button>
+            </div>
+
+            {cars.length === 0 ? (
+              <div className="empty-state">
+                <p>No cars added yet.</p>
+                <button type="button" className="primary" onClick={() => openCarModal()}>Add car</button>
+              </div>
+            ) : (
+              <div className="car-cards">
+                {cars.map((car) => (
+                  <article className="car-detail-card" key={car.id}>
+                    <div className="car-detail-heading">
+                      <div>
+                        <p className="eyebrow">{car.carType}</p>
+                        <h2>{car.brand} {car.model}</h2>
+                      </div>
+                      <button type="button" className="secondary" onClick={() => openCarModal(car.id)}>Edit car details</button>
+                    </div>
+                    <div className="car-detail-grid">
+                      <span><strong>Registration</strong>{car.registrationNumber}</span>
+                      <span><strong>Seating capacity</strong>{car.seatingCapacity} seats</span>
+                      <span><strong>Fuel type</strong>{car.fuelType}</span>
+                      <span><strong>Manufacturing year</strong>{car.manufacturingYear}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         {dashboardMode === "profile" && (
           <section className="profile-card">
             <p className="eyebrow">Account</p>
@@ -483,7 +566,7 @@ export default function Home() {
             <button type="button" className="secondary" onClick={() => setDashboardMode("rider")}>Back to rides</button>
           </section>
         )}
-        {dashboardMode !== "profile" && selectedRideId !== null && (
+        {dashboardMode !== "profile" && dashboardMode !== "cars" && selectedRideId !== null && (
           <section className="request-page">
             <button className="back-button" type="button" onClick={() => setSelectedRideId(null)}>← Back to upcoming rides</button>
             {(() => {
@@ -534,7 +617,7 @@ export default function Home() {
             })()}
           </section>
         )}
-        {dashboardMode !== "profile" && selectedRideId === null && (
+        {dashboardMode !== "profile" && dashboardMode !== "cars" && selectedRideId === null && (
           <>
             {dashboardMode === "passenger" ? (
               <>
@@ -674,25 +757,11 @@ export default function Home() {
                     <p>Manage upcoming, completed, and rejected rides.</p>
                   </div>
                   <div className="dashboard-actions">
-                    <button className="secondary car-button" type="button" onClick={() => setShowCarModal(true)}>
-                      <span aria-hidden="true">🚗</span> Car
-                    </button>
                     <button className="primary add-button" type="button" onClick={() => setShowRideModal(true)}>
                       <span aria-hidden="true">＋</span> Add ride
                     </button>
                   </div>
                 </div>
-
-                {carDetails && (
-                  <section className="saved-car">
-                    <div>
-                      <p className="eyebrow">Your car</p>
-                      <h2>{carDetails.brand} {carDetails.model}</h2>
-                      <p>{carDetails.carType} · {carDetails.fuelType} · {carDetails.seatingCapacity} seats</p>
-                    </div>
-                    <button type="button" className="secondary" onClick={() => setShowCarModal(true)}>Edit car</button>
-                  </section>
-                )}
 
                 <div className="tabs" role="tablist" aria-label="Ride status">
                   {(["upcoming", "accepted", "completed", "rejected"] as RideTab[]).map((tab) => (
@@ -887,14 +956,14 @@ export default function Home() {
               <button className="close-button" type="button" aria-label="Close" onClick={() => setShowCarModal(false)}>×</button>
             </div>
 
-            <form onSubmit={saveCarDetails} className="ride-form">
+            <form onSubmit={saveCarDetails} className="ride-form" key={editingCarId ?? "new"}>
               <div className="field-row">
                 <label>
                   Car photo - Front
                   <input
                     type="file"
                     accept="image/*"
-                    required
+                    required={!frontPhoto}
                     onChange={(event) => {
                       const file = event.target.files?.[0];
                       setFrontPhoto(file ? URL.createObjectURL(file) : "");
@@ -906,7 +975,7 @@ export default function Home() {
                   <input
                     type="file"
                     accept="image/*"
-                    required
+                    required={!backPhoto}
                     onChange={(event) => {
                       const file = event.target.files?.[0];
                       setBackPhoto(file ? URL.createObjectURL(file) : "");
@@ -938,7 +1007,11 @@ export default function Home() {
                 </label>
                 <label>
                   Car model
-                  <select name="model" required>
+                  <select
+                    name="model"
+                    defaultValue={cars.find((car) => car.id === editingCarId)?.model}
+                    required
+                  >
                     {(carModels[carBrand] ?? []).map((model) => <option key={model}>{model}</option>)}
                   </select>
                 </label>
@@ -947,11 +1020,20 @@ export default function Home() {
               <div className="field-row">
                 <label>
                   Registration number
-                  <input name="registrationNumber" placeholder="e.g. GJ01AB1234" required />
+                  <input
+                    name="registrationNumber"
+                    defaultValue={cars.find((car) => car.id === editingCarId)?.registrationNumber}
+                    placeholder="e.g. GJ01AB1234"
+                    required
+                  />
                 </label>
                 <label>
                   Seating capacity
-                  <select name="seatingCapacity" required>
+                  <select
+                    name="seatingCapacity"
+                    defaultValue={cars.find((car) => car.id === editingCarId)?.seatingCapacity}
+                    required
+                  >
                     {[1, 2, 3, 4, 5, 6].map((capacity) => <option key={capacity}>{capacity}</option>)}
                   </select>
                 </label>
@@ -960,13 +1042,21 @@ export default function Home() {
               <div className="field-row">
                 <label>
                   Car type
-                  <select name="carType" required>
+                  <select
+                    name="carType"
+                    defaultValue={cars.find((car) => car.id === editingCarId)?.carType}
+                    required
+                  >
                     {carTypes.map((type) => <option key={type}>{type}</option>)}
                   </select>
                 </label>
                 <label>
                   Fuel type
-                  <select name="fuelType" required>
+                  <select
+                    name="fuelType"
+                    defaultValue={cars.find((car) => car.id === editingCarId)?.fuelType}
+                    required
+                  >
                     {fuelTypes.map((type) => <option key={type}>{type}</option>)}
                   </select>
                 </label>
@@ -979,6 +1069,7 @@ export default function Home() {
                   type="number"
                   min="1900"
                   max={new Date().getFullYear()}
+                  defaultValue={cars.find((car) => car.id === editingCarId)?.manufacturingYear}
                   required
                 />
               </label>

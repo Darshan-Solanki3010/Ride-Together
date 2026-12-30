@@ -393,6 +393,72 @@ select:focus {
   width: 100%;
 }
 
+.cars-heading {
+  align-items: flex-end;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
+
+.cars-heading h1 {
+  font-size: clamp(36px, 5vw, 52px);
+  margin-bottom: 8px;
+}
+
+.cars-heading p:last-child {
+  color: var(--muted);
+  margin: 0;
+}
+
+.cars-heading .primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.car-cards {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.car-detail-card {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+}
+
+.car-detail-heading {
+  align-items: flex-start;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.car-detail-heading h2 {
+  margin: 0;
+}
+
+.car-detail-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.car-detail-grid span {
+  background: #f8fafc;
+  border-radius: 10px;
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+}
+
+.car-detail-grid strong {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
 .tabs {
   border-bottom: 1px solid var(--line);
   display: flex;
@@ -1009,6 +1075,21 @@ select:focus {
 
   .request-actions button {
     flex: 1;
+  }
+
+  .cars-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .car-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .car-detail-heading {
+    flex-direction: column;
+    gap: 16px;
   }
 }
 
