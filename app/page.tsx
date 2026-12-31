@@ -165,13 +165,13 @@ export default function Home() {
         {dashboardMode === "cars" && <MyCars cars={cars} openCarModal={openCarModal} />}
         {dashboardMode === "profile" && <Profile onBack={() => setDashboardMode("rider")} />}
         {dashboardMode !== "profile" && dashboardMode !== "cars" && selectedRide && (
-          <RideRequests ride={selectedRide} requests={rideRequests[selectedRide.id] ?? []} acceptedRequests={acceptedRequests[selectedRide.id] ?? []} onBack={() => setSelectedRideId(null)} acceptRequest={acceptRequest} rejectRequest={rejectRequest} />
+          <RideRequests ride={selectedRide} requests={rideRequests[selectedRide.id] ?? []} acceptedRequests={acceptedRequests[selectedRide.id] ?? []} car={cars.find((car) => car.id === selectedRide.carId)} onBack={() => setSelectedRideId(null)} acceptRequest={acceptRequest} rejectRequest={rejectRequest} />
         )}
         {dashboardMode !== "profile" && dashboardMode !== "cars" && !selectedRide && (
           dashboardMode === "passenger" ? (
             <PassengerDashboard rides={passengerRides} passengerTab={passengerTab} passengerSearch={passengerSearch} passengerBookings={passengerBookings} completedRides={rides.completed} cancelledRides={rides.rejected} setPassengerTab={setPassengerTab} setPassengerSearch={setPassengerSearch} sendRideRequest={sendRideRequest} confirmRideRequest={confirmRideRequest} />
           ) : (
-            <RiderDashboard rides={rides} rideRequests={rideRequests} acceptedRequests={acceptedRequests} activeTab={activeTab} setActiveTab={setActiveTab} openRideModal={openRideModal} openCarModal={openCarModal} setSelectedRideId={setSelectedRideId} />
+            <RiderDashboard rides={rides} rideRequests={rideRequests} acceptedRequests={acceptedRequests} cars={cars} activeTab={activeTab} setActiveTab={setActiveTab} openRideModal={openRideModal} openCarModal={openCarModal} setSelectedRideId={setSelectedRideId} />
           )
         )}
       </section>

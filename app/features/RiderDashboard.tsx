@@ -1,11 +1,12 @@
 "use client";
 
-import { Ride, RideRequest, RideTab } from "./types";
+import { CarDetails, Ride, RideRequest, RideTab } from "./types";
 
 type Props = {
   rides: Record<RideTab, Ride[]>;
   rideRequests: Record<number, RideRequest[]>;
   acceptedRequests: Record<number, RideRequest[]>;
+  cars: CarDetails[];
   activeTab: RideTab;
   setActiveTab: (tab: RideTab) => void;
   openRideModal: () => void;
@@ -13,7 +14,7 @@ type Props = {
   setSelectedRideId: (id: number) => void;
 };
 
-export default function RiderDashboard({ rides, rideRequests, acceptedRequests, activeTab, setActiveTab, openRideModal, openCarModal, setSelectedRideId }: Props) {
+export default function RiderDashboard({ rides, rideRequests, acceptedRequests, cars, activeTab, setActiveTab, openRideModal, openCarModal, setSelectedRideId }: Props) {
   return (
     <>
       <div className="dashboard-heading">
@@ -50,20 +51,29 @@ export default function RiderDashboard({ rides, rideRequests, acceptedRequests, 
               </span>
             </article>
           ))
-        ) : rides[activeTab].map((ride) => (
+        ) : rides[activeTab].map((ride) => {
+          const car = cars.find((item) => item.id === ride.carId);
+          const acceptedCount = (acceptedRequests[ride.id] ?? []).length;
+          return (
           <article className={`ride-card${activeTab === "upcoming" ? " clickable" : ""}`} key={ride.id} onClick={activeTab === "upcoming" ? () => setSelectedRideId(ride.id) : undefined}>
             <div className="route-icon" aria-hidden="true">↗</div>
             <div className="ride-route">
               <h2>{ride.from} <span>→</span> {ride.to}</h2>
               <p>{ride.weekday} · {ride.startTime} · {ride.startDate}{ride.endDate ? ` to ${ride.endDate}` : ""}</p>
+              <p className="ride-detail-line">₹{ride.price} · {ride.ac ? "AC" : "Non-AC"} · {ride.slots} seats</p>
+              {car && <p className="ride-detail-line">{car.brand} {car.model} · {car.registrationNumber}</p>}
             </div>
             <div className="ride-card-end">
               {activeTab === "upcoming" && <span className="request-count">{rideRequests[ride.id]?.length ?? 0} requests</span>}
-              {(acceptedRequests[ride.id]?.length ?? 0) >= ride.slots && <span className="ride-status full">Full</span>}
-              {activeTab === "upcoming" && (acceptedRequests[ride.id]?.length ?? 0) < ride.slots && <span className={`ride-status ${activeTab}`}>{activeTab}</span>}
+              {activeTab === "upcoming" && (
+                <span className={`capacity-tag ${acceptedCount >= ride.slots ? "full" : ""}`}>
+                  {acceptedCount}/{ride.slots} {acceptedCount >= ride.slots ? "Full" : "filled"}
+                </span>
+              )}
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
     </>
   );

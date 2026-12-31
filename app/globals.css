@@ -643,6 +643,74 @@ select:focus {
   margin: 0;
 }
 
+.trip-details {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 24px;
+  padding: 18px;
+}
+
+.trip-details span {
+  display: grid;
+  gap: 4px;
+}
+
+.trip-details strong {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.ride-detail-line {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.accepted-passengers {
+  margin-bottom: 26px;
+}
+
+.accepted-passengers h2 {
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+
+.accepted-passengers > p {
+  color: var(--muted);
+}
+
+.accepted-passenger {
+  align-items: center;
+  background: white;
+  border: 1px solid #bbf7d0;
+  border-radius: 14px;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: auto 1fr auto;
+  margin-bottom: 10px;
+  padding: 14px;
+}
+
+.accepted-passenger h3,
+.accepted-passenger p {
+  margin: 0;
+}
+
+.accepted-passenger h3 {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.accepted-passenger p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .capacity-tag {
   background: var(--mint);
   border-radius: 999px;
@@ -1095,6 +1163,10 @@ select:focus {
     align-items: flex-start;
     flex-direction: column;
     gap: 16px;
+  }
+
+  .trip-details {
+    grid-template-columns: 1fr 1fr;
   }
 
   .request-card {
